@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LINE GPS 打卡系統</title>
+  <!-- 引入 LINE LIFF SDK v2 -->
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --line-green: #06c755;
+      --line-green-dark: #05b04b;
+      --bg-color: #f4f6f8;
+      --card-bg: #ffffff;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --border-color: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      padding: 20px 16px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 24px 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .clock-box {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--line-green-dark);
+      margin-top: 6px;
+    }
+
+    .date-box {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .info-card {
+      background: #f9fafb;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .info-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .info-label {
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .info-value {
+      font-weight: 600;
+      text-align: right;
+      max-width: 65%;
+      word-break: break-all;
+    }
+
+    .register-box {
+      display: none;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .register-box label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #92400e;
+    }
+
+    .register-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .register-box input:focus {
+      border-color: var(--line-green);
+    }
+
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 14px 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.2s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-clock-in {
+      background-color: var(--line-green);
+      color: #ffffff;
+    }
+
+    .btn-clock-in:hover:not(:disabled) {
+      background-color: var(--line-green-dark);
+    }
+
+    .btn-clock-out {
+      background-color: #1f2937;
+      color: #ffffff;
+    }
+
+    .btn-clock-out:hover:not(:disabled) {
+      background-color: #111827;
+    }
+
+    .btn-refresh {
+      width: 100%;
+      background-color: #eef2f6;
+      color: #374151;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .result-box {
+      display: none;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-line;
+    }
+
+    .result-success {
+      display: block;
+      background-color: #ecfdf5;
+      border: 1px solid #6ee7b7;
+      color: #065f46;
+    }
+
+    .result-error {
+      display: block;
+      background-color: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+    }
+
+    .hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>行動打卡系統</h1>
+      <div id="dateDisplay" class="date-box">載入日期中...</div>
+      <div id="clockDisplay" class="clock-box">--:--:--</div>
+    </div>
+
+    <div class="info-card">
+      <div class="info-row">
+        <span class="info-label">LINE 暱稱</span>
+        <span id="lineNameDisplay" class="info-value">初始化中...</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">GPS 座標</span>
+        <span id="gpsDisplay" class="info-value">定位中...</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">定位精準度</span>
+        <span id="accuracyDisplay" class="info-value">--</span>
+      </div>
+    </div>
+
+    <!-- 若後端回傳尚未綁定姓名，顯示此欄位讓員工填寫一次 -->
+    <div id="registerBox" class="register-box">
+      <label for="employeeNameInput">首次打卡請輸入您的真實姓名（只需填寫一次）：</label>
+      <input type="text" id="employeeNameInput" placeholder="例如：王小明" />
+    </div>
+
+    <div class="btn-group">
+      <button id="btnClockIn" class="btn-clock-in" onclick="submitPunch('上班')" disabled>
+        上班打卡
+      </button>
+      <button id="btnClockOut" class="btn-clock-out" onclick="submitPunch('下班')" disabled>
+        下班打卡
+      </button>
+    </div>
+
+    <button id="btnRefreshGps" class="btn-refresh" onclick="fetchGpsLocation()">
+      重新抓取 GPS 定位
+    </button>
+
+    <div id="resultBox" class="result-box"></div>
+
+    <p class="hint">
+      請開啟手機 GPS 定位並允許瀏覽器存取位置資訊。<br />
+      若定位偏差較大，可點選「重新抓取 GPS 定位」。
+    </p>
+  </div>
+
+  <script>
+    // ================= 設定區（請替換為你的實際值） =================
+    const CONFIG = {
+      LIFF_ID: '2012812967-QoAo1KrA',
+      GAS_WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbzCZE_nWD17RNGas7GwnUP6Tuv137_BpSIPDJu0SByS17n3YEGphTSj_e_e69HBxbw/exec'
+    };
+
+    // 全域狀態
+    let state = {
+      userId: '',
+      displayName: '',
+      lat: null,
+      lng: null,
+      accuracy: null,
+      isSubmitting: false
+    };
+
+    // 啟動時執行
+    window.addEventListener('DOMContentLoaded', async () => {
+      startClock();
+      await initLiff();
+      await fetchGpsLocation();
+    });
+
+    /**
+     * 即時更新畫面時間與日期
+     */
+    function startClock() {
+      const update = () => {
+        const now = new Date();
+        const dateStr = now.toLocaleDateString('zh-TW', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          weekday: 'short'
+        });
+        const timeStr = now.toLocaleTimeString('zh-TW', {
+          hour12: false,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+        document.getElementById('dateDisplay').textContent = dateStr;
+        document.getElementById('clockDisplay').textContent = timeStr;
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    /**
+     * 初始化 LINE LIFF 並取得使用者資訊
+     */
+    async function initLiff() {
+      const nameEl = document.getElementById('lineNameDisplay');
+      try {
+        await liff.init({ liffId: CONFIG.LIFF_ID });
+
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+
+        const profile = await liff.getProfile();
+        state.userId = profile.userId;
+        state.displayName = profile.displayName;
+        nameEl.textContent = profile.displayName;
+      } catch (err) {
+        nameEl.textContent = 'LIFF 初始化失敗';
+        showResult('error', `LINE 身分驗證失敗：${err.message || err}`);
+      }
+    }
+
+    /**
+     * 抓取裝置 GPS 經緯度
+     */
+    function fetchGpsLocation() {
+      return new Promise((resolve) => {
+        const gpsEl = document.getElementById('gpsDisplay');
+        const accEl = document.getElementById('accuracyDisplay');
+
+        if (!navigator.geolocation) {
+          gpsEl.textContent = '裝置不支援定位';
+          showResult('error', '此裝置或瀏覽器不支援 GPS 定位功能。');
+          updateButtonState();
+          resolve();
+          return;
+        }
+
+        gpsEl.textContent = '定位中...';
+        accEl.textContent = '計算中...';
+        state.lat = null;
+        state.lng = null;
+        updateButtonState();
+
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            state.lat = position.coords.latitude;
+            state.lng = position.coords.longitude;
+            state.accuracy = Math.round(position.coords.accuracy);
+
+            gpsEl.textContent = `${state.lat.toFixed(6)}, ${state.lng.toFixed(6)}`;
+            accEl.textContent = `約 ±${state.accuracy} 公尺`;
+            updateButtonState();
+            resolve();
+          },
+          (error) => {
+            let reason = '無法取得定位';
+            if (error.code === error.PERMISSION_DENIED) {
+              reason = '定位權限已被拒絕，請至手機設定開啟位置權限';
+            } else if (error.code === error.POSITION_UNAVAILABLE) {
+              reason = '目前無法偵測到 GPS 訊號，請移至窗邊或室外重試';
+            } else if (error.code === error.TIMEOUT) {
+              reason = 'GPS 定位逾時，請點擊重新抓取';
+            }
+            gpsEl.textContent = '定位失敗';
+            accEl.textContent = '--';
+            showResult('error', reason);
+            updateButtonState();
+            resolve();
+          },
+          {
+            enableHighAccuracy: true, // 優先使用高精準度 GPS
+            timeout: 12000,          // 最長等待 12 秒
+            maximumAge: 0            // 不使用快取位置，確保即時定位
+          }
+        );
+      });
+    }
+
+    /**
+     * 依目前狀態啟用或停用打卡按鈕
+     */
+    function updateButtonState() {
+      const ready = Boolean(
+        state.userId &&
+        state.lat !== null &&
+        state.lng !== null &&
+        !state.isSubmitting
+      );
+      document.getElementById('btnClockIn').disabled = !ready;
+      document.getElementById('btnClockOut').disabled = !ready;
+    }
+
+    /**
+     * 送出打卡資料至 Google Apps Script 後端
+     * @param {'上班'|'下班'} punchType
+     */
+    async function submitPunch(punchType) {
+      if (state.isSubmitting) return;
+
+      const nameInputEl = document.getElementById('employeeNameInput');
+      const registerBoxEl = document.getElementById('registerBox');
+      const inputName = nameInputEl.value.trim();
+
+      // 若綁定姓名欄位已顯示，提醒使用者輸入姓名
+      if (registerBoxEl.style.display === 'block' && !inputName) {
+        showResult('error', '請先輸入您的真實姓名後再按打卡。');
+        nameInputEl.focus();
+        return;
+      }
+
+      state.isSubmitting = true;
+      updateButtonState();
+      showResult('success', `正在傳送「${punchType}」打卡資料，請稍候...`);
+
+      const payload = {
+        userId: state.userId,
+        displayName: state.displayName,
+        name: inputName,
+        type: punchType,
+        lat: state.lat,
+        lng: state.lng,
+        accuracy: state.accuracy
+      };
+
+      try {
+        // 使用 text/plain 避免瀏覽器送出 OPTIONS 預檢請求導致 GAS 無法處理
+        const response = await fetch(CONFIG.GAS_WEB_APP_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          registerBoxEl.style.display = 'none';
+          const detailText = result.data
+            ? `\n人員：${result.data.name}\n類型：${result.data.type}\n時間：${result.data.timestamp}\n距離：約 ${result.data.distance} 公尺`
+            : '';
+          showResult('success', `${result.message}${detailText}`);
+        } else {
+          if (result.needRegister) {
+            registerBoxEl.style.display = 'block';
+            nameInputEl.focus();
+          }
+          showResult('error', result.message || '打卡失敗，請稍後再試。');
+        }
+      } catch (err) {
+        showResult('error', `連線後端失敗：${err.message || err}`);
+      } finally {
+        state.isSubmitting = false;
+        updateButtonState();
+      }
+    }
+
+    /**
+     * 顯示打卡結果訊息
+     * @param {'success'|'error'} type
+     * @param {string} message
+     */
+    function showResult(type, message) {
+      const box = document.getElementById('resultBox');
+      box.className = 'result-box';
+      box.classList.add(type === 'success' ? 'result-success' : 'result-error');
+      box.textContent = message;
+    }
+  </script>
+</body>
+</html>
